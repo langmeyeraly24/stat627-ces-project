@@ -1,0 +1,19 @@
+# raw data is too big for GitHub (csv ~180 MB); everyone downloads their own copy into data/
+data/*
+!data/README.md
+*.csv
+*.dta
+*.zip
+*.rds
+
+# R / Positron / Quarto
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+.positron/
+*_cache/
+*_files/
+.quarto/
+/.luarc.json
+.DS_Store
