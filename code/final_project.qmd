@@ -114,7 +114,8 @@ nrow(ideology_data)
 
 ```{r}
 ggplot(turnout, aes(x = voted, y = age)) + # boxplot of age by turnout
-  geom_boxplot()
+  geom_boxplot() +
+  labs(title = "Age by 2024 Turnout")
 ```
 
 **What it shows**
@@ -126,7 +127,7 @@ ggplot(turnout, aes(x = voted, y = age)) + # boxplot of age by turnout
 ```{r}
 ggplot(turnout, aes(x = factor(educ), fill = voted)) +
   geom_bar(position = "fill") + # bars show proportions
-  labs(x = "Education", y = "Proportion")
+  labs(title = "2024 Turnout by Education", x = "Education", y = "Proportion")
 ```
 
 **What it shows**
@@ -138,7 +139,7 @@ ggplot(turnout, aes(x = factor(educ), fill = voted)) +
 ```{r}
 ggplot(turnout, aes(x = factor(faminc), fill = voted)) +
   geom_bar(position = "fill") +
-  labs(x = "Family income", y = "Proportion")
+  labs(title = "2024 Turnout by Family Income", x = "Family income", y = "Proportion")
 ```
 
 **What it shows**
@@ -150,7 +151,7 @@ ggplot(turnout, aes(x = factor(faminc), fill = voted)) +
 ```{r}
 ggplot(turnout, aes(x = factor(pid7), fill = voted)) +
   geom_bar(position = "fill") +
-  labs(x = "Party ID", y = "Proportion")
+  labs(title = "2024 Turnout by Party ID", x = "Party ID", y = "Proportion")
 ```
 
 **What it shows**
@@ -167,7 +168,7 @@ ggplot(turnout, aes(x = factor(pid7), fill = voted)) +
 ```{r}
 ggplot(turnout, aes(x = vote2020, fill = voted)) +
   geom_bar(position = "fill") +
-  labs(x = "Voted for president in 2020", y = "Proportion")
+  labs(title = "2024 Turnout by 2020 Vote", x = "Voted for president in 2020", y = "Proportion")
 ```
 
 **What it shows**
@@ -293,7 +294,8 @@ for (i in seq_along(k_values)) {
 }
 
 ggplot(tibble(k = k_values, err), aes(x = k, y = err)) +
-  geom_line()
+  geom_line() +
+  labs(title = "KNN Validation Error by k", x = "k", y = "Error rate")
 
 best_k <- k_values[which.min(err)]
 best_k
@@ -326,3 +328,68 @@ mean(knn_c == y_test)
 **Next**
 
 - Fit random forest and compare all three models.
+
+# Random Forest
+
+**What and why**
+
+- Fitting a random forest with and without 2020 vote to compare with logistic regression and KNN.
+- mtry (variables tried at each split) is chosen using out-of-bag error on the training data.
+
+```{r}
+library(randomForest)
+
+turnout_train$party <- factor(turnout_train$pid7) # party ID as a factor
+turnout_test$party <- factor(turnout_test$pid7)
+
+set.seed(627)
+mtry_values <- 2:5
+oob <- numeric(length(mtry_values))
+
+for (i in seq_along(mtry_values)) {
+  fit <- randomForest(voted ~ age + gender + race + educ + faminc + marstat +
+                        region + party + vote2020,
+                      data = turnout_train, mtry = mtry_values[i], ntree = 200)
+  oob[i] <- fit$err.rate[200, "OOB"] # out-of-bag error
+}
+
+tibble(mtry = mtry_values, oob)
+best_mtry <- mtry_values[which.min(oob)]
+best_mtry
+```
+
+```{r}
+set.seed(627)
+rf_c <- randomForest(voted ~ age + gender + race + educ + faminc + marstat +
+                       region + party + vote2020,
+                     data = turnout_train, mtry = best_mtry, ntree = 500,
+                     importance = TRUE) # with 2020 vote
+
+set.seed(627)
+rf_b <- randomForest(voted ~ age + gender + race + educ + faminc + marstat +
+                       region + party,
+                     data = turnout_train, mtry = best_mtry, ntree = 500) # without 2020 vote
+
+pred_rf_b <- predict(rf_b, newdata = turnout_test)
+pred_rf_c <- predict(rf_c, newdata = turnout_test)
+
+table(Predicted = pred_rf_b, Actual = turnout_test$voted)
+table(Predicted = pred_rf_c, Actual = turnout_test$voted)
+
+mean(pred_rf_b == turnout_test$voted)
+mean(pred_rf_c == turnout_test$voted)
+
+varImpPlot(rf_c, main = "Random Forest Variable Importance (with 2020 Vote)") # variable importance
+```
+
+**What it shows**
+
+- Adding 2020 vote raises non-voters caught from 26 to 66 of 588, and accuracy from 91.8% to 92.2%.
+- Random forest is about tied with logistic regression (66 vs 69 caught), and both beat KNN.
+- 2020 vote matters most for accuracy, then age, marital status and family income.
+- Age ranks first by Gini, which tends to favor variables with many values.
+- Careful: accuracy differences are very small, and importance does not show cause.
+
+**Next**
+
+- Compare all models in one table and bootstrap the 2020 vote improvement.
