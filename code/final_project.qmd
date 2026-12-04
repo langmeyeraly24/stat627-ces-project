@@ -1,0 +1,57 @@
+---
+title: "STAT 427/627 Group Project"
+author: "Alyssa Langmeyer and Gabrielle Jackson"
+format: html
+embed-resources: true
+---
+
+# Load Data
+
+```{r}
+#| message: false
+library(tidyverse)
+
+ces <- read_csv("../data/CCES24_Common_OUTPUT_vv_topost_final.csv",
+                col_select = c(ideo5, TS_g2024, birthyr, gender4, race, educ,
+                               faminc_new, marstat, region, pid7,
+                               presvote20post, commonweight))
+dim(ces)
+```
+
+# Clean Data
+
+```{r}
+ces_clean <- ces |>
+  mutate(
+    age = 2024 - birthyr,
+    gender = factor(gender4),
+    race = factor(race),
+    marstat = factor(marstat),
+    region = factor(region),
+    faminc = na_if(faminc_new, 97),
+    pid7 = na_if(pid7, 8),
+    ideology = if_else(ideo5 == 6, NA, ideo5),
+    vote2020 = factor(if_else(presvote20post == 6, "No", "Yes")),
+    matched = !is.na(TS_g2024),
+    voted = factor(if_else(matched & TS_g2024 <= 6, "Yes", "No", missing = "No"))
+  ) |>
+  select(ideology, voted, matched, age, gender, race, educ, faminc,
+         marstat, region, pid7, vote2020, commonweight) |>
+  drop_na(age, gender, race, educ, faminc, marstat, region, pid7, vote2020)
+```
+
+# Train/Test Split
+
+```{r}
+set.seed(627)
+train_rows <- sample(nrow(ces_clean), floor(0.8 * nrow(ces_clean)))
+ces_clean$train <- seq_len(nrow(ces_clean)) %in% train_rows
+
+turnout <- ces_clean |> filter(matched)
+ideology_data <- ces_clean |> drop_na(ideology)
+
+nrow(ces_clean)
+nrow(turnout)
+table(turnout$voted)
+nrow(ideology_data)
+```
