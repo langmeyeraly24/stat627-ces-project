@@ -8,6 +8,22 @@ execute:
   message: false
 ---
 
+# Research Questions
+
+**Overall:** What predicts how Americans identify politically and whether they voted in 2024?
+
+## Ideology (Regression)
+
+**Research question:** Which demographic, socioeconomic, and political characteristics best predict how liberal or conservative a person is, on the CES 5-point ideology scale?
+
+**Sub-question:** How much does party ID improve prediction beyond demographic and socioeconomic characteristics?
+
+## Turnout (Classification)
+
+**Research question:** Among 2024 CES respondents with a voter-file record, can we predict who voted in 2024?
+
+**Sub-question:** Does adding 2020 vote history improve prediction beyond demographic and socioeconomic characteristics and party ID?
+
 # Load Data
 
 **What and why**
