@@ -90,6 +90,8 @@ nrow(ces_clean)
 nrow(turnout)
 table(turnout$voted)
 nrow(ideology_data)
+
+write_csv(ces_clean, "../data/ces_clean.csv") # save cleaned data for viewing
 ```
 
 **What it shows**
