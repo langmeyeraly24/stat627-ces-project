@@ -3,55 +3,326 @@ title: "STAT 427/627 Group Project"
 author: "Alyssa Langmeyer and Gabrielle Jackson"
 format: html
 embed-resources: true
+execute:
+  warning: false
+  message: false
 ---
 
 # Load Data
 
+**What I am doing and why**
+
+- Loading the 2024 CES file and keeping only the 12 columns we need.
+- The full file has 60,000 rows and 700+ columns, so loading only what we use keeps it manageable.
+
 ```{r}
-#| message: false
-library(tidyverse)
+library(tidyverse) # data cleaning and plots
 
 ces <- read_csv("../data/CCES24_Common_OUTPUT_vv_topost_final.csv",
                 col_select = c(ideo5, TS_g2024, birthyr, gender4, race, educ,
                                faminc_new, marstat, region, pid7,
-                               presvote20post, commonweight))
-dim(ces)
+                               presvote20post, commonweight)) # only our columns
+dim(ces) # check rows and columns
 ```
 
+**What it shows**
+
+- 60,000 respondents and 12 columns, so the load worked.
+
+**Next**
+
+- Clean and recode the variables.
+
 # Clean Data
+
+**What I am doing and why**
+
+- Making age, turning categories into factors, setting "not sure" and "prefer not to say" to missing, and creating our two outcomes.
+- The raw columns are number codes, and some codes are not real answers.
+- `voted` uses voter file records (`TS_g2024`). `vote2020` is self-reported.
 
 ```{r}
 ces_clean <- ces |>
   mutate(
     age = 2024 - birthyr,
-    gender = factor(gender4),
+    gender = factor(gender4), # categories as factors
     race = factor(race),
     marstat = factor(marstat),
     region = factor(region),
-    faminc = na_if(faminc_new, 97),
-    pid7 = na_if(pid7, 8),
-    ideology = if_else(ideo5 == 6, NA, ideo5),
-    vote2020 = factor(if_else(presvote20post == 6, "No", "Yes")),
-    matched = !is.na(TS_g2024),
-    voted = factor(if_else(matched & TS_g2024 <= 6, "Yes", "No", missing = "No"))
+    faminc = na_if(faminc_new, 97), # 97 = prefer not to say
+    pid7 = na_if(pid7, 8), # 8 = not sure
+    ideology = if_else(ideo5 == 6, NA, ideo5), # 6 = not sure
+    vote2020 = factor(if_else(presvote20post == 6, "No", "Yes")), # 6 = did not vote for president
+    matched = !is.na(TS_g2024), # has a voter file record
+    voted = factor(if_else(matched & TS_g2024 <= 6, "Yes", "No", missing = "No")) # unmatched count as No
   ) |>
   select(ideology, voted, matched, age, gender, race, educ, faminc,
          marstat, region, pid7, vote2020, commonweight) |>
-  drop_na(age, gender, race, educ, faminc, marstat, region, pid7, vote2020)
+  drop_na(age, gender, race, educ, faminc, marstat, region, pid7, vote2020) # same rows for every predictor set
 ```
+
+**What it shows**
+
+- We now have one clean table with both outcomes and all predictors.
+- Careful: dropping missing predictors removes some people, and they may differ from those who stay.
+
+**Next**
+
+- Split into training and test data.
 
 # Train/Test Split
 
-```{r}
-set.seed(627)
-train_rows <- sample(nrow(ces_clean), floor(0.8 * nrow(ces_clean)))
-ces_clean$train <- seq_len(nrow(ces_clean)) %in% train_rows
+**What I am doing and why**
 
-turnout <- ces_clean |> filter(matched)
-ideology_data <- ces_clean |> drop_na(ideology)
+- Putting 80% of rows in training and 20% in test, then making one table for turnout and one for ideology.
+- Models are fit on training data and checked on test data they have not seen.
+- The seed means we both get the same split.
+
+```{r}
+set.seed(627) # same random split every run
+train_rows <- sample(nrow(ces_clean), floor(0.8 * nrow(ces_clean))) # pick 80% of rows
+ces_clean$train <- seq_len(nrow(ces_clean)) %in% train_rows # TRUE = training
+
+turnout <- ces_clean |> filter(matched) # main turnout data: voter file matches only
+ideology_data <- ces_clean |> drop_na(ideology) # regression data
 
 nrow(ces_clean)
 nrow(turnout)
 table(turnout$voted)
 nrow(ideology_data)
 ```
+
+**What it shows**
+
+- 53,783 clean rows, 35,973 for turnout and 51,303 for ideology.
+- In the turnout data, 32,982 voted and 2,991 did not (about 92% voted).
+- Careful: guessing "Yes" for everyone would already be about 92% accurate.
+
+**Next**
+
+- Explore how turnout differs across predictors.
+- Keep all of `ces_clean` for the robustness check.
+
+# Turnout Exploration
+
+**What I am doing and why**
+
+- Plotting turnout against age, education, income, party ID and 2020 vote.
+- To see which predictors look related to turnout before modeling.
+
+## Age
+
+```{r}
+ggplot(turnout, aes(x = voted, y = age)) + # boxplot of age by turnout
+  geom_boxplot()
+```
+
+**What it shows**
+
+- Voters are older: median age 60, compared with 51 for non-voters.
+
+## Education
+
+```{r}
+ggplot(turnout, aes(x = factor(educ), fill = voted)) +
+  geom_bar(position = "fill") + # bars show proportions
+  labs(x = "Education", y = "Proportion")
+```
+
+**What it shows**
+
+- Turnout rises with education, from 76% at the lowest level to 96% at the highest.
+
+## Family Income
+
+```{r}
+ggplot(turnout, aes(x = factor(faminc), fill = voted)) +
+  geom_bar(position = "fill") +
+  labs(x = "Family income", y = "Proportion")
+```
+
+**What it shows**
+
+- Turnout rises with income, from 75% to about 97%, and levels off near the top.
+
+## Party ID
+
+```{r}
+ggplot(turnout, aes(x = factor(pid7), fill = voted)) +
+  geom_bar(position = "fill") +
+  labs(x = "Party ID", y = "Proportion")
+```
+
+**What it shows**
+
+- Independents (4) are lowest at about 83%. Both ends (1 and 7) are about 94%.
+- The pattern goes up and down, so it is not a straight line.
+
+**Next**
+
+- Use `factor(pid7)` in the turnout models.
+
+## 2020 Vote
+
+```{r}
+ggplot(turnout, aes(x = vote2020, fill = voted)) +
+  geom_bar(position = "fill") +
+  labs(x = "Voted for president in 2020", y = "Proportion")
+```
+
+**What it shows**
+
+- 94% of 2020 voters voted in 2024, compared with 67% of those who did not vote for president in 2020.
+- Careful: 2020 vote is self-reported, and these plots do not control for other variables.
+
+**Next**
+
+- Fit logistic regression with three predictor sets: demographics, then add party ID, then add 2020 vote.
+
+# Logistic Regression
+
+**What I am doing and why**
+
+- Fitting logistic regression on the training data with three predictor sets, then checking each on the test data.
+- Comparing the sets shows whether party ID and 2020 vote add anything beyond demographics.
+
+```{r}
+turnout_train <- turnout |> filter(train) # training rows
+turnout_test <- turnout |> filter(!train) # test rows
+
+log_a <- glm(voted ~ age + gender + race + educ + faminc + marstat + region,
+             data = turnout_train, family = binomial) # demographics
+
+log_b <- update(log_a, . ~ . + factor(pid7)) # add party ID
+
+log_c <- update(log_b, . ~ . + vote2020) # add 2020 vote
+
+summary(log_c)
+```
+
+## Test Results
+
+```{r}
+prob_a <- predict(log_a, newdata = turnout_test, type = "response") # probability of Yes
+prob_b <- predict(log_b, newdata = turnout_test, type = "response")
+prob_c <- predict(log_c, newdata = turnout_test, type = "response")
+
+pred_a <- ifelse(prob_a > 0.5, "Yes", "No") # 0.5 cutoff
+pred_b <- ifelse(prob_b > 0.5, "Yes", "No")
+pred_c <- ifelse(prob_c > 0.5, "Yes", "No")
+
+table(Predicted = pred_a, Actual = turnout_test$voted) # confusion matrices
+table(Predicted = pred_b, Actual = turnout_test$voted)
+table(Predicted = pred_c, Actual = turnout_test$voted)
+
+mean(turnout_test$voted == "Yes") # baseline: guess everyone voted
+mean(pred_a == turnout_test$voted) # accuracy
+mean(pred_b == turnout_test$voted)
+mean(pred_c == turnout_test$voted)
+```
+
+**What it shows**
+
+- 2020 vote is the strongest signal in model C. Holding the other variables constant, 2020 voters have about 4 times the odds of voting in 2024.
+- Compared with strong Democrats (1), pure independents (4) have about 63% lower odds.
+- Older age, more education and higher income go with higher odds of voting.
+- Model C is only about 0.3 points more accurate than guessing everyone voted.
+- It catches 69 of 588 non-voters, compared with 4 for demographics only.
+- Careful: 2020 vote is self-reported, and these are associations, not causes.
+
+**Next**
+
+- Try a higher cutoff than 0.5 to catch more non-voters.
+
+## Higher Cutoff
+
+```{r}
+pred_c90 <- ifelse(prob_c > 0.9, "Yes", "No") # stricter cutoff for Yes
+
+table(Predicted = pred_c90, Actual = turnout_test$voted)
+mean(pred_c90 == turnout_test$voted)
+```
+
+**What it shows**
+
+- At 0.9, model C catches 352 of 588 non-voters (60%), up from 69 at 0.5.
+- It also flags 1,210 people who did vote, and accuracy drops to 80%.
+- 22.5% of flagged people did not vote, compared with 8% of the test set.
+- For outreach, this narrows the list to a group with more likely non-voters.
+- Careful: I tried 0.9 on the test data, so the final cutoff should be chosen using training data.
+
+**Next**
+
+- Fit KNN and random forest and compare them with logistic regression.
+
+# KNN
+
+**What I am doing and why**
+
+- Fitting KNN with the same predictors as models B and C, so I can compare it with logistic regression and see if 2020 vote helps.
+- KNN uses distance, so I turn categories into number columns and scale them so no variable dominates.
+- I choose k on a validation set taken from the training data, so the test data stays unseen.
+
+```{r}
+library(class) # knn()
+
+x_all <- model.matrix(voted ~ age + gender + race + educ + faminc + marstat +
+                        region + factor(pid7) + vote2020, data = turnout)[, -1] # categories to number columns
+
+x_train <- scale(x_all[turnout$train, ]) # scale training data
+x_test <- scale(x_all[!turnout$train, ],
+                center = attr(x_train, "scaled:center"),
+                scale = attr(x_train, "scaled:scale")) # same scaling for test
+
+y_train <- turnout$voted[turnout$train]
+y_test <- turnout$voted[!turnout$train]
+```
+
+## Choose k
+
+```{r}
+set.seed(627)
+z <- sample(nrow(x_train), 0.8 * nrow(x_train)) # 80% to fit, 20% to validate
+
+k_values <- seq(1, 101, by = 5)
+err <- numeric(length(k_values))
+
+for (i in seq_along(k_values)) {
+  yhat <- knn(x_train[z, ], x_train[-z, ], y_train[z], k = k_values[i])
+  err[i] <- mean(yhat != y_train[-z]) # validation error
+}
+
+ggplot(tibble(k = k_values, err), aes(x = k, y = err)) +
+  geom_line()
+
+best_k <- k_values[which.min(err)]
+best_k
+```
+
+## KNN Test Results
+
+```{r}
+set.seed(627)
+knn_c <- knn(x_train, x_test, y_train, k = best_k) # with 2020 vote
+
+no_2020 <- colnames(x_all) != "vote2020Yes"
+knn_b <- knn(x_train[, no_2020], x_test[, no_2020], y_train, k = best_k) # without 2020 vote
+
+table(Predicted = knn_b, Actual = y_test)
+table(Predicted = knn_c, Actual = y_test)
+
+mean(knn_b == y_test)
+mean(knn_c == y_test)
+```
+
+**What it shows**
+
+- The validation set picked k = 61.
+- Adding 2020 vote raises non-voters caught from 6 to 27 of 588.
+- Accuracy is 92.1% with 2020 vote, close to the 91.9% from guessing everyone voted.
+- Logistic regression with the same predictors catches more non-voters (69).
+- Careful: with 92% voters, most neighborhoods are mostly voters, so KNN rarely predicts "No".
+
+**Next**
+
+- Fit random forest and compare all three models.
