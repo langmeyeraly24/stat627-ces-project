@@ -10,10 +10,10 @@ execute:
 
 # Load Data
 
-**What I am doing and why**
+**What and why**
 
-- Loading the 2024 CES file and keeping only the 12 columns we need.
-- The full file has 60,000 rows and 700+ columns, so loading only what we use keeps it manageable.
+- Loading the 2024 CES file and keeping only the 12 columns needed.
+- The full file has 60,000 rows and 700+ columns, so loading only the columns used keeps it manageable.
 
 ```{r}
 library(tidyverse) # data cleaning and plots
@@ -21,7 +21,7 @@ library(tidyverse) # data cleaning and plots
 ces <- read_csv("../data/CCES24_Common_OUTPUT_vv_topost_final.csv",
                 col_select = c(ideo5, TS_g2024, birthyr, gender4, race, educ,
                                faminc_new, marstat, region, pid7,
-                               presvote20post, commonweight)) # only our columns
+                               presvote20post, commonweight)) # only needed columns
 dim(ces) # check rows and columns
 ```
 
@@ -35,9 +35,9 @@ dim(ces) # check rows and columns
 
 # Clean Data
 
-**What I am doing and why**
+**What and why**
 
-- Making age, turning categories into factors, setting "not sure" and "prefer not to say" to missing, and creating our two outcomes.
+- Making age, turning categories into factors, setting "not sure" and "prefer not to say" to missing, and creating the two outcomes.
 - The raw columns are number codes, and some codes are not real answers.
 - `voted` uses voter file records (`TS_g2024`). `vote2020` is self-reported.
 
@@ -63,7 +63,7 @@ ces_clean <- ces |>
 
 **What it shows**
 
-- We now have one clean table with both outcomes and all predictors.
+- One clean table now holds both outcomes and all predictors.
 - Careful: dropping missing predictors removes some people, and they may differ from those who stay.
 
 **Next**
@@ -72,11 +72,11 @@ ces_clean <- ces |>
 
 # Train/Test Split
 
-**What I am doing and why**
+**What and why**
 
 - Putting 80% of rows in training and 20% in test, then making one table for turnout and one for ideology.
 - Models are fit on training data and checked on test data they have not seen.
-- The seed means we both get the same split.
+- The seed gives the same split on every run.
 
 ```{r}
 set.seed(627) # same random split every run
@@ -105,7 +105,7 @@ nrow(ideology_data)
 
 # Turnout Exploration
 
-**What I am doing and why**
+**What and why**
 
 - Plotting turnout against age, education, income, party ID and 2020 vote.
 - To see which predictors look related to turnout before modeling.
@@ -181,7 +181,7 @@ ggplot(turnout, aes(x = vote2020, fill = voted)) +
 
 # Logistic Regression
 
-**What I am doing and why**
+**What and why**
 
 - Fitting logistic regression on the training data with three predictor sets, then checking each on the test data.
 - Comparing the sets shows whether party ID and 2020 vote add anything beyond demographics.
@@ -249,7 +249,7 @@ mean(pred_c90 == turnout_test$voted)
 - It also flags 1,210 people who did vote, and accuracy drops to 80%.
 - 22.5% of flagged people did not vote, compared with 8% of the test set.
 - For outreach, this narrows the list to a group with more likely non-voters.
-- Careful: I tried 0.9 on the test data, so the final cutoff should be chosen using training data.
+- Careful: 0.9 was tried on the test data, so the final cutoff should be chosen using training data.
 
 **Next**
 
@@ -257,11 +257,11 @@ mean(pred_c90 == turnout_test$voted)
 
 # KNN
 
-**What I am doing and why**
+**What and why**
 
-- Fitting KNN with the same predictors as models B and C, so I can compare it with logistic regression and see if 2020 vote helps.
-- KNN uses distance, so I turn categories into number columns and scale them so no variable dominates.
-- I choose k on a validation set taken from the training data, so the test data stays unseen.
+- Fitting KNN with the same predictors as models B and C to compare with logistic regression and see if 2020 vote helps.
+- KNN uses distance, so categories become number columns, scaled so no variable dominates.
+- k is chosen on a validation set from the training data, so the test data stays unseen.
 
 ```{r}
 library(class) # knn()
