@@ -17,3 +17,5 @@ data/*
 .quarto/
 /.luarc.json
 .DS_Store
+!data/ces_clean.csv
+!data/ces_clean.rds

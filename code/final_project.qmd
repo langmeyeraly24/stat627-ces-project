@@ -32,6 +32,7 @@ execute:
 - The full file has 60,000 rows and 700+ columns, so loading only the columns used keeps it manageable.
 
 ```{r}
+# install.packages("tidyverse") # run once if needed
 library(tidyverse) # data cleaning and plots
 
 ces <- read_csv("../data/CCES24_Common_OUTPUT_vv_topost_final.csv",
@@ -108,6 +109,7 @@ table(turnout$voted)
 nrow(ideology_data)
 
 write_csv(ces_clean, "../data/ces_clean.csv") # save cleaned data for viewing
+saveRDS(ces_clean, "../data/ces_clean.rds") # keeps factors for loading in R
 ```
 
 **What it shows**
@@ -120,6 +122,8 @@ write_csv(ces_clean, "../data/ces_clean.csv") # save cleaned data for viewing
 
 - Explore how turnout differs across predictors.
 - Keep all of `ces_clean` for the robustness check.
+
+# Part 1: Turnout Classification (Alyssa)
 
 # Turnout Exploration
 
@@ -283,6 +287,7 @@ mean(pred_c90 == turnout_test$voted)
 - k is chosen on a validation set from the training data, so the test data stays unseen.
 
 ```{r}
+# install.packages("class") # run once if needed
 library(class) # knn()
 
 x_all <- model.matrix(voted ~ age + gender + race + educ + faminc + marstat +
@@ -355,6 +360,7 @@ mean(knn_c == y_test)
 - mtry (variables tried at each split) is chosen using out-of-bag error on the training data.
 
 ```{r}
+# install.packages("randomForest") # run once if needed
 library(randomForest)
 
 turnout_train$party <- factor(turnout_train$pid7) # party ID as a factor
@@ -411,3 +417,24 @@ varImpPlot(rf_c, main = "Random Forest Variable Importance (with 2020 Vote)") # 
 **Next**
 
 - Compare all models in one table and bootstrap the 2020 vote improvement.
+
+# Part 2: Ideology Regression (Gabby)
+
+**What and why**
+
+- Predicting ideology (1 = very liberal to 5 = very conservative) with linear regression, ridge and lasso.
+
+```{r}
+ideology_train <- ideology_data |> filter(train) # training rows
+ideology_test <- ideology_data |> filter(!train) # test rows
+```
+
+## Exploration
+
+## Linear Regression
+
+## Ridge
+
+## Lasso
+
+## Compare Test RMSE

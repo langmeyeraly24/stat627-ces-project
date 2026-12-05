@@ -1,0 +1,87 @@
+---
+title: "STAT 427/627 Group Project Plan"
+format: html
+editor: visual
+embed-resources: true
+---
+
+# 1. Project Title
+
+Predicting Political Ideology and Voter Turnout in the 2024 U.S. Election
+
+# 2. Group Members and Course
+
+1.  Alyssa Langmeyer (STAT 627)
+2.  Gabrielle Jackson (STAT 4__, fill in 427 or 627)
+
+# 3. Topic
+
+We will use the 2024 Cooperative Election Study (CES) to study what predicts a person's political ideology and whether that person voted in 2024.
+
+# 4. Questions of Interest
+
+**Regression:** Which demographic, socioeconomic, and political characteristics best predict how liberal or conservative a person is, measured on the CES 5-point ideology scale?
+
+**Classification:** Can we predict whether a person voted in 2024, as recorded in official voter files, and does adding 2020 vote history improve prediction over demographic and socioeconomic variables alone?
+
+# 5. Planned Approach
+
+**Framing.** Both questions use the same survey. The regression outcome is self-reported ideology (`ideo5`, 1 = very liberal to 5 = very conservative, treated as numeric). The classification outcome is validated 2024 turnout (`TS_g2024`). For each question we compare nested predictor sets: (A) demographics and socioeconomic variables, (B) A plus 7-point party ID, and for turnout only, (C) B plus 2020 vote history.
+
+**Intended outcome.** A ranked list of the strongest predictors of ideology, a test-set comparison of six models, and an answer to whether 2020 vote history adds predictive power beyond who a person is.
+
+**Literature review (one source per member).**
+
+-   Gerber, Green, and Shachar (2003) ran a field experiment with about 25,200 registered voters in New Haven. They found that voting in one election raises the chance of voting in the next, and that past voting predicts turnout better than age or education. This is why we compare turnout models with and without 2020 vote history. (Gerber, A. S., Green, D. P., & Shachar, R. (2003). Voting may be habit-forming: Evidence from a randomized field experiment. *American Journal of Political Science, 47*(3), 540-550.)
+-   Ansolabehere and Hersh (2012) matched survey respondents to official voter records in all fifty states and found that survey turnout is overreported, mostly by nonvoters with more education and income. This is why we use validated turnout as the outcome. It also means our 2020 predictor, which is self-reported in the CES, may be overreported, and we will say so. (Ansolabehere, S., & Hersh, E. (2012). Validation: What big data reveal about survey misreporting and the real electorate. *Political Analysis, 20*(4), 437-459.)
+
+**Data assessment.** We will use the 2024 CES Common Content vote-validated file from Harvard Dataverse. It has 60,000 respondents and over 700 columns (about 175 MB as CSV), and respondents were matched to TargetSmart voter records. We will keep about 12 variables: `ideo5`, `TS_g2024`, `birthyr` (age), `gender4`, `race`, `educ`, `faminc_new`, `marstat`, `region`, `pid7`, and `presvote20post` (2020 vote, self-reported, recoded to voted or did not vote). Age is numeric, `educ`, `faminc_new`, and `pid7` are ordinal, and the rest are categorical. Cleaning choices:
+
+-   Ideology: 3,603 "not sure" responses and 13 blanks are dropped for the regression.
+-   Turnout: 36,448 respondents have a validated 2024 vote, 3,352 are matched nonvoters, and 20,200 have no voter-file match. Our main definition codes unmatched respondents as nonvoters (the CES guide's first specification), which keeps all 60,000 rows and gives about 61% voters. As a check we will refit using matched respondents only (about 92% voters).
+-   Income "prefer not to say" (5,119 rows) and party ID "not sure" (1,262 rows) are recoded as missing and dropped. We will fit all three turnout predictor sets on the same rows so the comparison is fair.
+
+# 6. Planned Methods
+
+**Regression:** linear regression, ridge, and lasso. **Classification:** logistic regression, KNN, and random forest. All six come from Ressler's notes (Chapters 3 to 6 and 8).
+
+**Multicollinearity.** We will check pairwise correlations among the numeric and ordinal predictors and the VIF from the linear model. Ridge and lasso handle correlated predictors, and we will compare their coefficients with the linear model.
+
+**Model comparison.** We will split the data 80/20 into training and test sets. On the training set we will use 10-fold cross-validation to choose the ridge and lasso penalty, the number of neighbors in KNN, and the number of variables tried at each split in the random forest. Regression models are compared by test RMSE. Classification models are compared by test accuracy and AUC against the baseline of always predicting the majority class. To judge whether 2020 vote history helps, we will bootstrap the test set and report a confidence interval for the AUC difference between predictor sets B and C (Chapter 5).
+
+**Ethical concerns.** The data are public and de-identified, but they contain political beliefs and voting records. Stakeholders include voters, campaigns, election officials, and researchers. Turnout models can be used to target or suppress voters, so we will report group-level patterns, frame results as descriptive, and make no claims about individuals. Ideology is self-reported, and the CES is an opt-in panel with survey weights that our unweighted models do not use. Our results describe this sample and may not match all U.S. adults.
+
+**Risk assessment and mitigation.**
+
+| Risk | Mitigation |
+|-----------------------------|-------------------------------------------|
+| Party ID dominates the ideology models | Report results with and without `pid7` |
+| Unmatched respondents may include real voters (for example, Utah matches poorly) | Compare the main turnout definition with the matched-only definition |
+| Accuracy can mislead when one class is large | Report AUC and the majority-class baseline |
+| KNN is slow on about 60,000 rows | Standardize predictors and tune k on a random subsample |
+| Survey weights are ignored | Refit logistic regression with `commonweight` and compare |
+| Large file | Load only the columns we need |
+
+# 7. Deliverable
+
+A 24 by 36 inch conference poster with five sections: executive summary; data description and cleaning; methods; results (model comparison table, predictor importance plots, ROC curves); and ethics, limitations, recommendations, and references. We will submit the poster as PDF or HTML, the Quarto code file, the raw data link, and a one-page description of each member's work.
+
+# 8. Schedule and Hours
+
+| Week | Main activities | Hours | Expected outcome |
+|--------------|--------------------------|-------|-------------------------------|
+| 10 | Finalize questions, literature review, assess CES sample, complete plan | 8 | Plan submitted |
+| 11 | Clean data, select predictors, EDA | 9 | Cleaned dataset |
+| 12 | Fit linear, ridge, lasso, logistic, KNN, random forest | 5 | Six models fit |
+| 13 | Cross-validation, test-set evaluation, bootstrap AUC comparison | 5 | Strongest predictors identified |
+| 14 | Interpret results, build poster, practice | 8 | Finished poster, ready for the Week 15 presentation |
+
+# 9. Group Member Responsibilities
+
+-   Alyssa: classification analysis (logistic, KNN, random forest, AUC bootstrap).
+-   Gabby: regression analysis (linear, ridge, lasso).
+-   Shared: data cleaning, code review through GitHub, poster, and presentation.
+
+# 10. Summary
+
+We will use the 2024 CES to model political ideology with linear, ridge, and lasso regression, and validated 2024 turnout with logistic regression, KNN, and random forest. We will compare predictor sets, tune with cross-validation, and test whether 2020 vote history improves turnout prediction. The plan lists risks with mitigations, a weekly schedule, and a role for each member.
