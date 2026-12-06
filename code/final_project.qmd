@@ -428,13 +428,435 @@ varImpPlot(rf_c, main = "Random Forest Variable Importance (with 2020 Vote)") # 
 ideology_train <- ideology_data |> filter(train) # training rows
 ideology_test <- ideology_data |> filter(!train) # test rows
 ```
+#########################################################
+## Regression Data Set
+ideology_data <- ces_clean |>
+  drop_na(ideology)
+  
+ideology_train <- ideology_data |>
+  filter(train)
+
+ideology_test <- ideology_data |>
+  filter(!train)
 
 ## Exploration
+colSums(is.na(ideology_train))
+summary(ideology_train$ideology)
+
+table(ideology_train$ideology)
+
+prop.table(table(ideology_train$ideology))
+
+sd(ideology_train$ideology)
+
+ggplot(ideology_train, aes(x = factor(ideology))) +
+  geom_bar() +
+  labs(title = "Distribution of Political Ideology",
+       x = "Political Ideology",
+       y = "Count")
+
+The distribution of political ideology is approximately symmetric and unimodal, with the largest proportion of respondents identifying as moderate (35.34%). The mean ideology score is 2.946, which is close to the median of 3, indicating that the distribution is centered around moderate political views. Approximately 33.84% of respondents identify as liberal or very liberal, compared to 30.82% who identify as conservative or very conservative. The standard deviation of 1.18 indicates variation in political ideology across respondents.
+
+ideology_train |>
+  group_by(age) |>
+  summarise(mean_ideology = mean(ideology)) |>
+  ggplot(aes(x = age, y = mean_ideology)) +
+  geom_point() +
+  geom_smooth() +
+  labs(title = "Average Political Ideology by Age",
+       x = "Age",
+       y = "Mean Ideology")
+       
+The relationship between age and political ideology appears positive but nonlinear. Younger respondents tend to identify as more liberal, while older respondents tend to identify as more conservative. However, the rate of increase in average ideology varies across age groups. The relationship temporarily levels off between ages 60 and 70 before increasing more sharply among older respondents. These findings suggest that age may be a useful predictor of political ideology.
+
+ggplot(ideology_train, 
+       aes(x = gender, fill = factor(ideology))) +
+  geom_bar(position = "fill") +
+  labs(title = "Political Ideology by Gender",
+       x = "Gender",
+       y = "Proportion",
+       fill = "Ideology")
+       
+ggplot(ideology_train, 
+       aes(x = race, fill = factor(ideology))) +
+  geom_bar(position = "fill") +
+  labs(title = "Political Ideology by Race",
+       x = "Race",
+       y = "Proportion",
+       fill = "Ideology")
+       
+ggplot(ideology_train, 
+       aes(x = factor(educ), fill = factor(ideology))) +
+  geom_bar(position = "fill") +
+  labs(title = "Political Ideology by Education",
+       x = "Education",
+       y = "Proportion",
+       fill = "Ideology")
+       
+       ggplot(ideology_train, 
+       aes(x = factor(faminc), fill = factor(ideology))) +
+  geom_bar(position = "fill") +
+  labs(title = "Political Ideology by Family Income",
+       x = "Family Income",
+       y = "Proportion",
+       fill = "Ideology")
+       
+ggplot(ideology_train, 
+       aes(x = factor(faminc), fill = factor(ideology))) +
+  geom_bar(position = "fill") +
+  labs(title = "Political Ideology by Family Income",
+       x = "Family Income",
+       y = "Proportion",
+       fill = "Ideology")
+       
+ggplot(ideology_train, 
+       aes(x = marstat, fill = factor(ideology))) +
+  geom_bar(position = "fill") +
+  labs(title = "Political Ideology by Marital Status",
+       x = "Marital Status",
+       y = "Proportion",
+       fill = "Ideology")
+       
+ggplot(ideology_train, 
+       aes(x = region, fill = factor(ideology))) +
+  geom_bar(position = "fill") +
+  labs(title = "Political Ideology by Region",
+       x = "Region",
+       y = "Proportion",
+       fill = "Ideology")
+
+ggplot(ideology_train, 
+       aes(x = factor(pid7), fill = factor(ideology))) +
+  geom_bar(position = "fill") +
+  labs(title = "Political Ideology by Party Identification",
+       x = "Party Identification",
+       y = "Proportion",
+       fill = "Ideology")
+       
+The exploratory analysis reveals varying relationships between demographic, socioeconomic, and political characteristics and political ideology. Older respondents generally exhibit more conservative views, while respondents with higher levels of education tend to exhibit more liberal views. Political ideology also varies across gender, race, and marital status, although differences across family income and geographic region appear less pronounced. Party identification exhibits the strongest apparent relationship with political ideology, with lower party identification scores associated with liberal views and higher scores associated with conservative views. These findings suggest that including party identification may substantially improve predictive performance.
 
 ## Linear Regression
+Model A — Demographic and socioeconomic predictors
+reg_a <- lm(ideology ~ age + gender + race +
+              factor(educ) + factor(faminc) +
+              marstat + region,
+            data = ideology_train)
 
+summary(reg_a)
+
+Model B — Adding party identification
+reg_b <- lm(ideology ~ age + gender + race +
+              factor(educ) + factor(faminc) +
+              marstat + region + factor(pid7),
+            data = ideology_train)
+
+summary(reg_b)
+
+The linear regression results indicate that demographic and socioeconomic characteristics alone explain a relatively small proportion of the variation in political ideology. Model A produces an R-squared of 0.0976 and a residual standard error of 1.122. After including party identification, Model B produces an R-squared of 0.5469 and a residual standard error of 0.7951, indicating a substantial improvement in model fit.
+
+Age is positively associated with political ideology, while higher educational categories are generally associated with more liberal views. The inclusion of party identification reduces the magnitude of several demographic and socioeconomic coefficients, particularly those associated with education, gender, marital status, and region. Several racial category coefficients also change direction after controlling for party identification. Party identification exhibits a particularly strong association with political ideology, with respondents in the highest party identification category having predicted ideology scores approximately 2.24 points higher than respondents in the reference category, holding other predictors constant. These results suggest that party identification may substantially improve predictive performance, although this must be confirmed using the test dataset.
+
+
+###Linear Regression Diagnostics
+par(mfrow = c(2, 2))
+plot(reg_a)
+
+par(mfrow = c(2, 2))
+plot(reg_b)
+
+par(mfrow = c(1, 1))
+
+The regression diagnostic plots indicate that the residuals are generally centered around zero, with no substantial systematic curvature in the residuals versus fitted values plot. However, the residuals exhibit distinct patterns due to the discrete and bounded nature of the five-point political ideology scale. The Q-Q plot reveals deviations from normality, particularly in the tails, while the scale-location plot shows some variation in residual spread. A few observations exhibit relatively high leverage. Although the classical linear regression assumptions are not perfectly satisfied, linear regression remains a useful benchmark for comparing predictive performance with ridge and lasso regression.
+
+
+####Multicollinearity
+x_a <- model.matrix(reg_a)[, -1]
+x_b <- model.matrix(reg_b)[, -1]
+dim(x_a)
+dim(x_b)
+cor(x_a) |> round(2)
+cor(x_b) |> round(2)
+
+Correlation matrices were constructed for both sets of predictors to examine potential multicollinearity. Most predictors exhibited weak correlations, with some moderate correlations between age and marital status and between dummy variables representing education categories. No strong pairwise correlations were identified, suggesting that severe pairwise multicollinearity is unlikely to be a major concern. Therefore, all predictors were retained for subsequent regression models.
+
+
+---Model A: Without party identification
+
+glm_a <- glm(ideology ~ age + gender + race +
+               factor(educ) + factor(faminc) +
+               marstat + region,
+             data = ideology_train)
+
+--Model B: With party identification
+
+glm_b <- glm(ideology ~ age + gender + race +
+               factor(educ) + factor(faminc) +
+               marstat + region + factor(pid7),
+             data = ideology_train)
+             
+--Model A
+
+set.seed(627)
+
+cv_reg_a <- boot::cv.glm(ideology_train,
+                        glm_a, K = 10)
+cv_reg_a$delta
+
+--Model B
+
+set.seed(627)
+
+cv_reg_b <- boot::cv.glm(ideology_train,
+                        glm_b, K = 10)
+
+cv_reg_b$delta
+
+###Cross-validation MSE
+
+cv_mse_reg_a <- cv_reg_a$delta[1]
+cv_mse_reg_b <- cv_reg_b$delta[1]
+
+cv_mse_reg_a
+cv_mse_reg_b
+
+# Cross-validation RMSE
+
+cv_rmse_reg_a <- sqrt(cv_mse_reg_a)
+cv_rmse_reg_b <- sqrt(cv_mse_reg_b)
+
+cv_rmse_reg_a
+cv_rmse_reg_b
+
+Ten-fold cross-validation was performed on the training dataset for all three regression methods. The cross-validation results indicate that including party identification substantially improves predictive performance, reducing mean squared error by approximately 50% across the models. Ordinary linear regression and minimum-lambda lasso produced nearly identical cross-validation errors, while ridge regression produced slightly higher errors. Although regularization provided limited improvements in predictive accuracy, lasso offered the additional benefit of variable selection. Furthermore, the similarity between cross-validation RMSE and test RMSE suggests that the models generalize well to unseen observations. Therefore, the one-standard-error lasso model with party identification remains the preferred model because it achieves comparable predictive accuracy while retaining substantially fewer predictor coefficients.
+             
+             
 ## Ridge
+library(glmnet)
+
+Model A - Without party identification
+rr_a <- glmnet(x_a, y = y_train, alpha = 0)
+
+Model B - With party identification
+rr_b <- glmnet(x_b, y = y_train, alpha = 0)
+
+plot(rr_a, xvar = "lambda", label = TRUE)
+
+plot(rr_b, xvar = "lambda", label = TRUE)
+
+### 10-fold cross validation
+
+-Model A
+set.seed(627)
+rr_cv_a <- cv.glmnet(x_a, y = y_train, alpha = 0)
+
+plot(rr_cv_a)
+rr_cv_a
+
+-Model B
+set.seed(627)
+rr_cv_b <- cv.glmnet(x_b, y = y_train, alpha = 0)
+
+plot(rr_cv_b)
+rr_cv_b
+
+rr_cv_a$lambda.min
+rr_cv_a$lambda.1se
+
+rr_cv_b$lambda.min
+rr_cv_b$lambda.1se
+
+The ridge regression coefficient paths demonstrate that increasing the penalty parameter shrinks the estimated coefficients toward zero while retaining all predictors. For Model B, the cross-validation mean squared error decreases as the penalty becomes weaker. The minimum cross-validation MSE is 0.6411 at a lambda of 0.06354, while the one-standard-error lambda of 0.07653 produces an MSE of 0.6441. Both specifications retain all 45 predictor coefficients. These results suggest that relatively weak regularization is preferable for Model B. However, the minimum occurs at the boundary of the tested lambda sequence, indicating that smaller penalty values should be investigated.
+
+rr_cv_a
+rr_cv_b
+
+min(rr_cv_a$lambda)
+min(rr_cv_b$lambda)
+
+coef(rr_cv_a, s = "lambda.min")
+
+coef(rr_cv_b, s = "lambda.min")
 
 ## Lasso
+lr_a <- glmnet(x_a, y = y_train, alpha = 1)
+lr_b <- glmnet(x_b, y = y_train, alpha = 1)
+
+plot(lr_a, xvar = "lambda", label = TRUE)
+plot(lr_b, xvar = "lambda", label = TRUE)
+
+set.seed(627)
+lr_cv_a <- cv.glmnet(x_a, y = y_train, alpha = 1)
+lr_cv_a
+plot(lr_cv_a)
+
+set.seed(627)
+lr_cv_b <- cv.glmnet(x_b, y = y_train, alpha = 1)
+lr_cv_b
+plot(lr_cv_b)
+
+coef(lr_cv_a, s = "lambda.min")
+coef(lr_cv_b, s = "lambda.min")
+
+coef(lr_cv_a, s = "lambda.1se")
+coef(lr_cv_b, s = "lambda.1se")
+
+Lasso regression was performed using 10-fold cross-validation to identify the optimal penalty parameter and examine variable selection. Model A produced a minimum cross-validation MSE of 1.260 while retaining all 39 predictor coefficients. Model B produced a lower MSE of 0.633 while retaining 40 of its 45 predictor coefficients. Using the one-standard-error rule, Model A retained 24 coefficients with an MSE of 1.266, while Model B retained 25 coefficients with an MSE of 0.6367. These results demonstrate that lasso can substantially reduce model complexity with minimal loss in predictive accuracy.
+
+In Model B, all family income coefficients were shrunk to zero under the one-standard-error rule, suggesting that family income provides limited additional predictive information after accounting for party identification and other characteristics. In contrast, all party identification coefficients remained nonzero and relatively large even under stronger regularization. These findings suggest that party identification is an important predictor of political ideology. Lasso Model B using the one-standard-error rule is therefore a promising model because it maintains relatively high predictive accuracy while reducing model complexity.
 
 ## Compare Test RMSE
+
+---Model A---test predictor matrix
+x_test_a <- model.matrix(
+  ideology ~ age + gender + race + factor(educ) +
+    factor(faminc) + marstat + region,
+  data = ideology_test
+)[, -1]
+
+---Model B---test predictor matrix
+x_test_b <- model.matrix(
+  ideology ~ age + gender + race + factor(educ) +
+    factor(faminc) + marstat + region + factor(pid7),
+  data = ideology_test
+)[, -1]
+
+---Test response vector
+y_test <- ideology_test$ideology
+
+#####Baseline RMSE
+rmse_baseline <- sqrt(mean((y_test - mean(y_train))^2))
+
+rmse_baseline
+
+####Linear Predictions
+---Model A
+yhat_reg_a <- predict(reg_a, newdata = ideology_test)
+
+rmse_reg_a <- sqrt(mean((y_test - yhat_reg_a)^2))
+
+rmse_reg_a
+
+---Model B
+yhat_reg_b <- predict(reg_b, newdata = ideology_test)
+
+rmse_reg_b <- sqrt(mean((y_test - yhat_reg_b)^2))
+
+rmse_reg_b
+
+####Ridge Predictions
+---Model A
+yhat_rr_a <- predict(rr_cv_a,
+                     newx = x_test_a,
+                     s = "lambda.min")
+
+rmse_rr_a <- sqrt(mean((y_test - yhat_rr_a)^2))
+
+rmse_rr_a
+
+
+---Model B
+yhat_rr_b <- predict(rr_cv_b,
+                     newx = x_test_b,
+                     s = "lambda.min")
+
+rmse_rr_b <- sqrt(mean((y_test - yhat_rr_b)^2))
+
+rmse_rr_b
+
+####Lasso Predictions
+---Model A
+yhat_lr_a <- predict(lr_cv_a,
+                     newx = x_test_a,
+                     s = "lambda.min")
+
+rmse_lr_a <- sqrt(mean((y_test - yhat_lr_a)^2))
+
+rmse_lr_a
+
+
+---Model B
+yhat_lr_b <- predict(lr_cv_b,
+                     newx = x_test_b,
+                     s = "lambda.min")
+
+rmse_lr_b <- sqrt(mean((y_test - yhat_lr_b)^2))
+
+rmse_lr_b
+
+####Evaluating the standardized models for lasso
+---Model A
+yhat_lr_a_1se <- predict(lr_cv_a,
+                        newx = x_test_a,
+                        s = "lambda.1se")
+
+rmse_lr_a_1se <- sqrt(mean((y_test - yhat_lr_a_1se)^2))
+
+rmse_lr_a_1se
+
+---Model B
+yhat_lr_b_1se <- predict(lr_cv_b,
+                        newx = x_test_b,
+                        s = "lambda.1se")
+
+rmse_lr_b_1se <- sqrt(mean((y_test - yhat_lr_b_1se)^2))
+
+rmse_lr_b_1se
+
+All regression models were evaluated using the same test dataset of 10,297 observations. Models containing only demographic and socioeconomic characteristics produced test RMSE values of approximately 1.11, compared to a baseline RMSE of 1.171. Including party identification reduced test RMSE to approximately 0.79 across all three regression methods, demonstrating its substantial contribution to predictive performance.
+
+Although lasso regression using the minimum cross-validation error produced the lowest test RMSE of 0.7873, the one-standard-error specification produced a comparable RMSE of 0.7889 while retaining only 25 of the original 45 predictor coefficients. This represents a 44.4% reduction in model complexity with a negligible loss in predictive accuracy. Therefore, lasso regression using the one-standard-error rule is recommended because it provides a favorable balance between predictive accuracy and model simplicity. Overall, the inclusion of party identification contributes considerably more to predictive performance than the choice of regression method.Lasso Model B appears to be the best choice.
+
+####Evaluating the standardized models for ridge
+---Ridge Model A
+yhat_rr_a_1se <- predict(rr_cv_a,
+                        newx = x_test_a,
+                        s = "lambda.1se")
+
+rmse_rr_a_1se <- sqrt(mean((y_test - yhat_rr_a_1se)^2))
+
+rmse_rr_a_1se
+
+---Ridge Model B
+yhat_rr_b_1se <- predict(rr_cv_b,
+                        newx = x_test_b,
+                        s = "lambda.1se")
+
+rmse_rr_b_1se <- sqrt(mean((y_test - yhat_rr_b_1se)^2))
+
+rmse_rr_b_1se
+
+
+####Comparison Table
+results <- data.frame(
+  Model = c("Baseline",
+            "Linear Regression",
+            "Ridge - Minimum",
+            "Ridge - One SE",
+            "Lasso - Minimum",
+            "Lasso - One SE"),
+
+  Model_A = c(rmse_baseline,
+              rmse_reg_a,
+              rmse_rr_a,
+              rmse_rr_a_1se,
+              rmse_lr_a,
+              rmse_lr_a_1se),
+
+  Model_B = c(rmse_baseline,
+              rmse_reg_b,
+              rmse_rr_b,
+              rmse_rr_b_1se,
+              rmse_lr_b,
+              rmse_lr_b_1se)
+)
+
+results
+
+####Improvement Percentages
+results$Percent_Improvement <-
+  100 * (results$Model_A - results$Model_B) /
+  results$Model_A
+
+results
+
+
