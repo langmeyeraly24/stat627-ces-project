@@ -26,10 +26,7 @@ execute:
 
 # Load Data
 
-**What and why**
-
-- Loading the 2024 CES file and keeping only the 12 columns needed.
-- The full file has 60,000 rows and 700+ columns, so loading only the columns used keeps it manageable.
+- The full file has 60,000 rows and 700+ columns, so keeping only the 12 columns needed.
 
 ```{r}
 # install.packages("tidyverse") # run once if needed
@@ -42,22 +39,7 @@ ces <- read_csv("../data/CCES24_Common_OUTPUT_vv_topost_final.csv",
 dim(ces) # check rows and columns
 ```
 
-**What it shows**
-
-- 60,000 respondents and 12 columns, so the load worked.
-
-**Next**
-
-- Clean and recode the variables.
-
 # Clean Data
-
-**What and why**
-
-- Making age, turning categories into factors, setting "not sure" and "prefer not to say" to missing, and creating the two outcomes.
-- The raw columns are number codes, and some codes are not real answers.
-- `voted` uses voter file records (`TS_g2024`). `vote2020` is self-reported.
-
 ```{r}
 ces_clean <- ces |>
   mutate(
@@ -78,23 +60,8 @@ ces_clean <- ces |>
   drop_na(age, gender, race, educ, faminc, marstat, region, pid7, vote2020) # same rows for every predictor set
 ```
 
-**What it shows**
-
-- One clean table now holds both outcomes and all predictors.
-- Careful: dropping missing predictors removes some people, and they may differ from those who stay.
-
-**Next**
-
-- Split into training and test data.
 
 # Train/Test Split
-
-**What and why**
-
-- Putting 80% of rows in training and 20% in test, then making one table for turnout and one for ideology.
-- Models are fit on training data and checked on test data they have not seen.
-- The seed gives the same split on every run.
-
 ```{r}
 set.seed(627) # same random split every run
 train_rows <- sample(nrow(ces_clean), floor(0.8 * nrow(ces_clean))) # pick 80% of rows
@@ -113,24 +80,13 @@ saveRDS(ces_clean, "../data/ces_clean.rds") # keeps factors for loading in R
 ```
 
 **What it shows**
-
 - 53,783 clean rows, 35,973 for turnout and 51,303 for ideology.
 - In the turnout data, 32,982 voted and 2,991 did not (about 92% voted).
 - Careful: guessing "Yes" for everyone would already be about 92% accurate.
 
-**Next**
-
-- Explore how turnout differs across predictors.
-- Keep all of `ces_clean` for the robustness check.
-
 # Part 1: Turnout Classification (Alyssa)
 
 # Turnout Exploration
-
-**What and why**
-
-- Plotting turnout against age, education, income, party ID and 2020 vote.
-- To see which predictors look related to turnout before modeling.
 
 ## Age
 
@@ -141,8 +97,7 @@ ggplot(turnout, aes(x = voted, y = age)) + # boxplot of age by turnout
 ```
 
 **What it shows**
-
-- Voters are older: median age 60, compared with 51 for non-voters.
+- Voters are older: median age 60 vs. 51.
 
 ## Education
 
@@ -152,9 +107,8 @@ ggplot(turnout, aes(x = factor(educ), fill = voted)) +
   labs(title = "2024 Turnout by Education", x = "Education", y = "Proportion")
 ```
 
-**What it shows**
-
-- Turnout rises with education, from 76% at the lowest level to 96% at the highest.
+**What it shows**   
+- Turnout rises with education, from 76% to 96%.
 
 ## Family Income
 
@@ -165,8 +119,7 @@ ggplot(turnout, aes(x = factor(faminc), fill = voted)) +
 ```
 
 **What it shows**
-
-- Turnout rises with income, from 75% to about 97%, and levels off near the top.
+- Turnout rises with income, from 75% to about 97%.
 
 ## Party ID
 
@@ -177,13 +130,7 @@ ggplot(turnout, aes(x = factor(pid7), fill = voted)) +
 ```
 
 **What it shows**
-
-- Independents (4) are lowest at about 83%. Both ends (1 and 7) are about 94%.
-- The pattern goes up and down, so it is not a straight line.
-
-**Next**
-
-- Use `factor(pid7)` in the turnout models.
+- Independents are lowest (83%), and both ends are about 94%, so party ID is used as a factor.
 
 ## 2020 Vote
 
@@ -194,20 +141,9 @@ ggplot(turnout, aes(x = vote2020, fill = voted)) +
 ```
 
 **What it shows**
-
-- 94% of 2020 voters voted in 2024, compared with 67% of those who did not vote for president in 2020.
-- Careful: 2020 vote is self-reported, and these plots do not control for other variables.
-
-**Next**
-
-- Fit logistic regression with three predictor sets: demographics, then add party ID, then add 2020 vote.
+- 94% of 2020 voters voted in 2024 vs. 67% of the others (self-reported).
 
 # Logistic Regression
-
-**What and why**
-
-- Fitting logistic regression on the training data with three predictor sets, then checking each on the test data.
-- Comparing the sets shows whether party ID and 2020 vote add anything beyond demographics.
 
 ```{r}
 turnout_train <- turnout |> filter(train) # training rows
@@ -242,20 +178,25 @@ mean(turnout_test$voted == "Yes") # baseline: guess everyone voted
 mean(pred_a == turnout_test$voted) # accuracy
 mean(pred_b == turnout_test$voted)
 mean(pred_c == turnout_test$voted)
+
+# install.packages("pROC") # run once if needed
+library(pROC)
+roc_a <- roc(turnout_test$voted, prob_a)
+roc_b <- roc(turnout_test$voted, prob_b)
+roc_c <- roc(turnout_test$voted, prob_c)
+auc(roc_a)
+auc(roc_b)
+auc(roc_c)
+plot(roc_a, col = "gray") # ROC curves
+lines(roc_b, col = "blue")
+lines(roc_c, col = "red")
+legend("bottomright", legend = c("A", "B", "C"), col = c("gray", "blue", "red"), lwd = 2)
 ```
 
 **What it shows**
-
-- 2020 vote is the strongest signal in model C. Holding the other variables constant, 2020 voters have about 4 times the odds of voting in 2024.
-- Compared with strong Democrats (1), pure independents (4) have about 63% lower odds.
-- Older age, more education and higher income go with higher odds of voting.
-- Model C is only about 0.3 points more accurate than guessing everyone voted.
-- It catches 69 of 588 non-voters, compared with 4 for demographics only.
-- Careful: 2020 vote is self-reported, and these are associations, not causes.
-
-**Next**
-
-- Try a higher cutoff than 0.5 to catch more non-voters.
+- 2020 vote is the strongest signal: about 4 times the odds of voting.
+- AUC rises from 0.73 (A) to 0.76 (B) to 0.78 (C).
+- Non-voters caught: 4, 31 and 69 of 588.
 
 ## Higher Cutoff
 
@@ -267,24 +208,10 @@ mean(pred_c90 == turnout_test$voted)
 ```
 
 **What it shows**
-
-- At 0.9, model C catches 352 of 588 non-voters (60%), up from 69 at 0.5.
-- It also flags 1,210 people who did vote, and accuracy drops to 80%.
-- 22.5% of flagged people did not vote, compared with 8% of the test set.
-- For outreach, this narrows the list to a group with more likely non-voters.
-- Careful: 0.9 was tried on the test data, so the final cutoff should be chosen using training data.
-
-**Next**
-
-- Fit KNN and random forest and compare them with logistic regression.
+- A 0.9 cutoff catches 352 of 588 non-voters but also flags 1,210 voters.
+- Careful: 0.9 was tried on the test data.
 
 # KNN
-
-**What and why**
-
-- Fitting KNN with the same predictors as models B and C to compare with logistic regression and see if 2020 vote helps.
-- KNN uses distance, so categories become number columns, scaled so no variable dominates.
-- k is chosen on a validation set from the training data, so the test data stays unseen.
 
 ```{r}
 # install.packages("class") # run once if needed
@@ -341,26 +268,12 @@ mean(knn_c == y_test)
 ```
 
 **What it shows**
-
-- The validation set picked k = 61.
-- Adding 2020 vote raises non-voters caught from 6 to 27 of 588.
-- Accuracy is 92.1% with 2020 vote, close to the 91.9% from guessing everyone voted.
-- Logistic regression with the same predictors catches more non-voters (69).
-- Careful: with 92% voters, most neighborhoods are mostly voters, so KNN rarely predicts "No".
-
-**Next**
-
-- Fit random forest and compare all three models.
+- 2020 vote raises non-voters caught from 6 to 27, still below logistic (69).
 
 # Random Forest
 
-**What and why**
-
-- Fitting a random forest with and without 2020 vote to compare with logistic regression and KNN.
-- mtry (variables tried at each split) is chosen using out-of-bag error on the training data.
-
 ```{r}
-# install.packages("randomForest") # run once if needed
+# install.packages("randomForest") 
 library(randomForest)
 
 turnout_train$party <- factor(turnout_train$pid7) # party ID as a factor
@@ -407,16 +320,8 @@ varImpPlot(rf_c, main = "Random Forest Variable Importance (with 2020 Vote)") # 
 ```
 
 **What it shows**
+- 2020 vote raises non-voters caught from 26 to 66, about tied with logistic (69).
 
-- Adding 2020 vote raises non-voters caught from 26 to 66 of 588, and accuracy from 91.8% to 92.2%.
-- Random forest is about tied with logistic regression (66 vs 69 caught), and both beat KNN.
-- 2020 vote matters most for accuracy, then age, marital status and family income.
-- Age ranks first by Gini, which tends to favor variables with many values.
-- Careful: accuracy differences are very small, and importance does not show cause.
-
-**Next**
-
-- Compare all models in one table and bootstrap the 2020 vote improvement.
 
 # Part 2: Ideology Regression (Gabby)
 
@@ -430,6 +335,8 @@ ideology_test <- ideology_data |> filter(!train) # test rows
 ```
 #########################################################
 ## Regression Data Set
+
+```{r}
 ideology_data <- ces_clean |>
   drop_na(ideology)
   
@@ -438,8 +345,12 @@ ideology_train <- ideology_data |>
 
 ideology_test <- ideology_data |>
   filter(!train)
+```
+
 
 ## Exploration
+
+```{r}
 colSums(is.na(ideology_train))
 summary(ideology_train$ideology)
 
@@ -448,15 +359,20 @@ table(ideology_train$ideology)
 prop.table(table(ideology_train$ideology))
 
 sd(ideology_train$ideology)
+```
 
+```{r}
 ggplot(ideology_train, aes(x = factor(ideology))) +
   geom_bar() +
   labs(title = "Distribution of Political Ideology",
        x = "Political Ideology",
        y = "Count")
+```
+
 
 The distribution of political ideology is approximately symmetric and unimodal, with the largest proportion of respondents identifying as moderate (35.34%). The mean ideology score is 2.946, which is close to the median of 3, indicating that the distribution is centered around moderate political views. Approximately 33.84% of respondents identify as liberal or very liberal, compared to 30.82% who identify as conservative or very conservative. The standard deviation of 1.18 indicates variation in political ideology across respondents.
 
+```{r}
 ideology_train |>
   group_by(age) |>
   summarise(mean_ideology = mean(ideology)) |>
@@ -466,9 +382,12 @@ ideology_train |>
   labs(title = "Average Political Ideology by Age",
        x = "Age",
        y = "Mean Ideology")
+```
+
        
 The relationship between age and political ideology appears positive but nonlinear. Younger respondents tend to identify as more liberal, while older respondents tend to identify as more conservative. However, the rate of increase in average ideology varies across age groups. The relationship temporarily levels off between ages 60 and 70 before increasing more sharply among older respondents. These findings suggest that age may be a useful predictor of political ideology.
 
+```{r}
 ggplot(ideology_train, 
        aes(x = gender, fill = factor(ideology))) +
   geom_bar(position = "fill") +
@@ -476,7 +395,9 @@ ggplot(ideology_train,
        x = "Gender",
        y = "Proportion",
        fill = "Ideology")
-       
+```
+
+```{r}
 ggplot(ideology_train, 
        aes(x = race, fill = factor(ideology))) +
   geom_bar(position = "fill") +
@@ -484,7 +405,9 @@ ggplot(ideology_train,
        x = "Race",
        y = "Proportion",
        fill = "Ideology")
+```
        
+```{r}
 ggplot(ideology_train, 
        aes(x = factor(educ), fill = factor(ideology))) +
   geom_bar(position = "fill") +
@@ -500,7 +423,9 @@ ggplot(ideology_train,
        x = "Family Income",
        y = "Proportion",
        fill = "Ideology")
+```
        
+```{r}
 ggplot(ideology_train, 
        aes(x = factor(faminc), fill = factor(ideology))) +
   geom_bar(position = "fill") +
@@ -508,7 +433,9 @@ ggplot(ideology_train,
        x = "Family Income",
        y = "Proportion",
        fill = "Ideology")
+```
        
+```{r}
 ggplot(ideology_train, 
        aes(x = marstat, fill = factor(ideology))) +
   geom_bar(position = "fill") +
@@ -516,7 +443,9 @@ ggplot(ideology_train,
        x = "Marital Status",
        y = "Proportion",
        fill = "Ideology")
+```
        
+```{r}
 ggplot(ideology_train, 
        aes(x = region, fill = factor(ideology))) +
   geom_bar(position = "fill") +
@@ -524,7 +453,9 @@ ggplot(ideology_train,
        x = "Region",
        y = "Proportion",
        fill = "Ideology")
+```
 
+```{r}
 ggplot(ideology_train, 
        aes(x = factor(pid7), fill = factor(ideology))) +
   geom_bar(position = "fill") +
@@ -532,25 +463,32 @@ ggplot(ideology_train,
        x = "Party Identification",
        y = "Proportion",
        fill = "Ideology")
+```
+
        
 The exploratory analysis reveals varying relationships between demographic, socioeconomic, and political characteristics and political ideology. Older respondents generally exhibit more conservative views, while respondents with higher levels of education tend to exhibit more liberal views. Political ideology also varies across gender, race, and marital status, although differences across family income and geographic region appear less pronounced. Party identification exhibits the strongest apparent relationship with political ideology, with lower party identification scores associated with liberal views and higher scores associated with conservative views. These findings suggest that including party identification may substantially improve predictive performance.
 
 ## Linear Regression
 Model A — Demographic and socioeconomic predictors
+
+```{r}
 reg_a <- lm(ideology ~ age + gender + race +
               factor(educ) + factor(faminc) +
               marstat + region,
             data = ideology_train)
-
-summary(reg_a)
+            summary(reg_a)
+```
 
 Model B — Adding party identification
+
+```{r}
 reg_b <- lm(ideology ~ age + gender + race +
               factor(educ) + factor(faminc) +
               marstat + region + factor(pid7),
             data = ideology_train)
 
 summary(reg_b)
+```
 
 The linear regression results indicate that demographic and socioeconomic characteristics alone explain a relatively small proportion of the variation in political ideology. Model A produces an R-squared of 0.0976 and a residual standard error of 1.122. After including party identification, Model B produces an R-squared of 0.5469 and a residual standard error of 0.7951, indicating a substantial improvement in model fit.
 
@@ -558,6 +496,8 @@ Age is positively associated with political ideology, while higher educational c
 
 
 ###Linear Regression Diagnostics
+
+```{r}
 par(mfrow = c(2, 2))
 plot(reg_a)
 
@@ -565,94 +505,128 @@ par(mfrow = c(2, 2))
 plot(reg_b)
 
 par(mfrow = c(1, 1))
+```
 
 The regression diagnostic plots indicate that the residuals are generally centered around zero, with no substantial systematic curvature in the residuals versus fitted values plot. However, the residuals exhibit distinct patterns due to the discrete and bounded nature of the five-point political ideology scale. The Q-Q plot reveals deviations from normality, particularly in the tails, while the scale-location plot shows some variation in residual spread. A few observations exhibit relatively high leverage. Although the classical linear regression assumptions are not perfectly satisfied, linear regression remains a useful benchmark for comparing predictive performance with ridge and lasso regression.
 
 
 ####Multicollinearity
+
+```{r}
 x_a <- model.matrix(reg_a)[, -1]
 x_b <- model.matrix(reg_b)[, -1]
 dim(x_a)
 dim(x_b)
 cor(x_a) |> round(2)
 cor(x_b) |> round(2)
+```
 
 Correlation matrices were constructed for both sets of predictors to examine potential multicollinearity. Most predictors exhibited weak correlations, with some moderate correlations between age and marital status and between dummy variables representing education categories. No strong pairwise correlations were identified, suggesting that severe pairwise multicollinearity is unlikely to be a major concern. Therefore, all predictors were retained for subsequent regression models.
 
 
 ---Model A: Without party identification
 
+```{r}
 glm_a <- glm(ideology ~ age + gender + race +
                factor(educ) + factor(faminc) +
                marstat + region,
              data = ideology_train)
+```
 
 --Model B: With party identification
 
+```{r}
 glm_b <- glm(ideology ~ age + gender + race +
                factor(educ) + factor(faminc) +
                marstat + region + factor(pid7),
              data = ideology_train)
+```
              
 --Model A
 
+```{r}
+# install.packages("boot") # run once if needed
 set.seed(627)
 
 cv_reg_a <- boot::cv.glm(ideology_train,
                         glm_a, K = 10)
 cv_reg_a$delta
+```
 
 --Model B
 
+```{r}
 set.seed(627)
 
 cv_reg_b <- boot::cv.glm(ideology_train,
                         glm_b, K = 10)
 
 cv_reg_b$delta
+```
 
 ###Cross-validation MSE
 
+```{r}
 cv_mse_reg_a <- cv_reg_a$delta[1]
 cv_mse_reg_b <- cv_reg_b$delta[1]
 
 cv_mse_reg_a
 cv_mse_reg_b
+```
 
 # Cross-validation RMSE
 
+```{r}
 cv_rmse_reg_a <- sqrt(cv_mse_reg_a)
 cv_rmse_reg_b <- sqrt(cv_mse_reg_b)
 
 cv_rmse_reg_a
 cv_rmse_reg_b
+```
 
 Ten-fold cross-validation was performed on the training dataset for all three regression methods. The cross-validation results indicate that including party identification substantially improves predictive performance, reducing mean squared error by approximately 50% across the models. Ordinary linear regression and minimum-lambda lasso produced nearly identical cross-validation errors, while ridge regression produced slightly higher errors. Although regularization provided limited improvements in predictive accuracy, lasso offered the additional benefit of variable selection. Furthermore, the similarity between cross-validation RMSE and test RMSE suggests that the models generalize well to unseen observations. Therefore, the one-standard-error lasso model with party identification remains the preferred model because it achieves comparable predictive accuracy while retaining substantially fewer predictor coefficients.
              
              
 ## Ridge
+
+```{r}
+# install.packages("glmnet") # run once if needed
 library(glmnet)
 
+y_train <- ideology_train$ideology # ideology outcome for ridge and lasso
+```
+
 Model A - Without party identification
+
+```{r}
 rr_a <- glmnet(x_a, y = y_train, alpha = 0)
+```
 
 Model B - With party identification
+
+```{r}
 rr_b <- glmnet(x_b, y = y_train, alpha = 0)
 
 plot(rr_a, xvar = "lambda", label = TRUE)
 
 plot(rr_b, xvar = "lambda", label = TRUE)
+```
 
 ### 10-fold cross validation
 
 -Model A
+
+```{r}
 set.seed(627)
 rr_cv_a <- cv.glmnet(x_a, y = y_train, alpha = 0)
 
 plot(rr_cv_a)
 rr_cv_a
+```
 
 -Model B
+
+```{r}
 set.seed(627)
 rr_cv_b <- cv.glmnet(x_b, y = y_train, alpha = 0)
 
@@ -664,9 +638,11 @@ rr_cv_a$lambda.1se
 
 rr_cv_b$lambda.min
 rr_cv_b$lambda.1se
+```
 
 The ridge regression coefficient paths demonstrate that increasing the penalty parameter shrinks the estimated coefficients toward zero while retaining all predictors. For Model B, the cross-validation mean squared error decreases as the penalty becomes weaker. The minimum cross-validation MSE is 0.6411 at a lambda of 0.06354, while the one-standard-error lambda of 0.07653 produces an MSE of 0.6441. Both specifications retain all 45 predictor coefficients. These results suggest that relatively weak regularization is preferable for Model B. However, the minimum occurs at the boundary of the tested lambda sequence, indicating that smaller penalty values should be investigated.
 
+```{r}
 rr_cv_a
 rr_cv_b
 
@@ -676,8 +652,11 @@ min(rr_cv_b$lambda)
 coef(rr_cv_a, s = "lambda.min")
 
 coef(rr_cv_b, s = "lambda.min")
+```
 
 ## Lasso
+
+```{r}
 lr_a <- glmnet(x_a, y = y_train, alpha = 1)
 lr_b <- glmnet(x_b, y = y_train, alpha = 1)
 
@@ -699,6 +678,7 @@ coef(lr_cv_b, s = "lambda.min")
 
 coef(lr_cv_a, s = "lambda.1se")
 coef(lr_cv_b, s = "lambda.1se")
+```
 
 Lasso regression was performed using 10-fold cross-validation to identify the optimal penalty parameter and examine variable selection. Model A produced a minimum cross-validation MSE of 1.260 while retaining all 39 predictor coefficients. Model B produced a lower MSE of 0.633 while retaining 40 of its 45 predictor coefficients. Using the one-standard-error rule, Model A retained 24 coefficients with an MSE of 1.266, while Model B retained 25 coefficients with an MSE of 0.6367. These results demonstrate that lasso can substantially reduce model complexity with minimal loss in predictive accuracy.
 
@@ -707,44 +687,64 @@ In Model B, all family income coefficients were shrunk to zero under the one-sta
 ## Compare Test RMSE
 
 ---Model A---test predictor matrix
+
+```{r}
 x_test_a <- model.matrix(
   ideology ~ age + gender + race + factor(educ) +
     factor(faminc) + marstat + region,
   data = ideology_test
 )[, -1]
+```
 
 ---Model B---test predictor matrix
+
+```{r}
 x_test_b <- model.matrix(
   ideology ~ age + gender + race + factor(educ) +
     factor(faminc) + marstat + region + factor(pid7),
   data = ideology_test
 )[, -1]
+```
 
 ---Test response vector
+
+```{r}
 y_test <- ideology_test$ideology
+```
 
 #####Baseline RMSE
+
+```{r}
 rmse_baseline <- sqrt(mean((y_test - mean(y_train))^2))
 
 rmse_baseline
+```
 
 ####Linear Predictions
 ---Model A
+
+```{r}
 yhat_reg_a <- predict(reg_a, newdata = ideology_test)
 
 rmse_reg_a <- sqrt(mean((y_test - yhat_reg_a)^2))
 
 rmse_reg_a
+```
 
 ---Model B
+
+```{r}
 yhat_reg_b <- predict(reg_b, newdata = ideology_test)
 
 rmse_reg_b <- sqrt(mean((y_test - yhat_reg_b)^2))
 
 rmse_reg_b
+```
 
 ####Ridge Predictions
 ---Model A
+
+```{r}
 yhat_rr_a <- predict(rr_cv_a,
                      newx = x_test_a,
                      s = "lambda.min")
@@ -752,9 +752,12 @@ yhat_rr_a <- predict(rr_cv_a,
 rmse_rr_a <- sqrt(mean((y_test - yhat_rr_a)^2))
 
 rmse_rr_a
+```
 
 
 ---Model B
+
+```{r}
 yhat_rr_b <- predict(rr_cv_b,
                      newx = x_test_b,
                      s = "lambda.min")
@@ -762,9 +765,12 @@ yhat_rr_b <- predict(rr_cv_b,
 rmse_rr_b <- sqrt(mean((y_test - yhat_rr_b)^2))
 
 rmse_rr_b
+```
 
 ####Lasso Predictions
 ---Model A
+
+```{r}
 yhat_lr_a <- predict(lr_cv_a,
                      newx = x_test_a,
                      s = "lambda.min")
@@ -772,9 +778,12 @@ yhat_lr_a <- predict(lr_cv_a,
 rmse_lr_a <- sqrt(mean((y_test - yhat_lr_a)^2))
 
 rmse_lr_a
+```
 
 
 ---Model B
+
+```{r}
 yhat_lr_b <- predict(lr_cv_b,
                      newx = x_test_b,
                      s = "lambda.min")
@@ -782,9 +791,12 @@ yhat_lr_b <- predict(lr_cv_b,
 rmse_lr_b <- sqrt(mean((y_test - yhat_lr_b)^2))
 
 rmse_lr_b
+```
 
 ####Evaluating the standardized models for lasso
 ---Model A
+
+```{r}
 yhat_lr_a_1se <- predict(lr_cv_a,
                         newx = x_test_a,
                         s = "lambda.1se")
@@ -792,8 +804,11 @@ yhat_lr_a_1se <- predict(lr_cv_a,
 rmse_lr_a_1se <- sqrt(mean((y_test - yhat_lr_a_1se)^2))
 
 rmse_lr_a_1se
+```
 
 ---Model B
+
+```{r}
 yhat_lr_b_1se <- predict(lr_cv_b,
                         newx = x_test_b,
                         s = "lambda.1se")
@@ -801,6 +816,7 @@ yhat_lr_b_1se <- predict(lr_cv_b,
 rmse_lr_b_1se <- sqrt(mean((y_test - yhat_lr_b_1se)^2))
 
 rmse_lr_b_1se
+```
 
 All regression models were evaluated using the same test dataset of 10,297 observations. Models containing only demographic and socioeconomic characteristics produced test RMSE values of approximately 1.11, compared to a baseline RMSE of 1.171. Including party identification reduced test RMSE to approximately 0.79 across all three regression methods, demonstrating its substantial contribution to predictive performance.
 
@@ -808,6 +824,8 @@ Although lasso regression using the minimum cross-validation error produced the 
 
 ####Evaluating the standardized models for ridge
 ---Ridge Model A
+
+```{r}
 yhat_rr_a_1se <- predict(rr_cv_a,
                         newx = x_test_a,
                         s = "lambda.1se")
@@ -815,8 +833,11 @@ yhat_rr_a_1se <- predict(rr_cv_a,
 rmse_rr_a_1se <- sqrt(mean((y_test - yhat_rr_a_1se)^2))
 
 rmse_rr_a_1se
+```
 
 ---Ridge Model B
+
+```{r}
 yhat_rr_b_1se <- predict(rr_cv_b,
                         newx = x_test_b,
                         s = "lambda.1se")
@@ -824,9 +845,12 @@ yhat_rr_b_1se <- predict(rr_cv_b,
 rmse_rr_b_1se <- sqrt(mean((y_test - yhat_rr_b_1se)^2))
 
 rmse_rr_b_1se
+```
 
 
 ####Comparison Table
+
+```{r}
 results <- data.frame(
   Model = c("Baseline",
             "Linear Regression",
@@ -851,12 +875,26 @@ results <- data.frame(
 )
 
 results
+```
 
 ####Improvement Percentages
+
+```{r}
 results$Percent_Improvement <-
   100 * (results$Model_A - results$Model_B) /
   results$Model_A
 
 results
+```
 
+```{r}
+png("roc_poster.png", width = 8, height = 2.6, units = "in", res = 300)
+par(mar = c(4, 4, 0.5, 1))
+plot(roc_a, col = "gray", legacy.axes = TRUE, asp = NA)
+lines(roc_b, col = "blue")
+lines(roc_c, col = "red")
+legend("bottomright", legend = c("A: AUC 0.73", "B: AUC 0.76", "C: AUC 0.78"),
+       col = c("gray", "blue", "red"), lwd = 2, cex = 0.9)
+dev.off()
+```
 
