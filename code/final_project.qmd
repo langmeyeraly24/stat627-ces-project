@@ -887,14 +887,3 @@ results$Percent_Improvement <-
 results
 ```
 
-```{r}
-png("roc_poster.png", width = 8, height = 2.6, units = "in", res = 300)
-par(mar = c(4, 4, 0.5, 1))
-plot(roc_a, col = "gray", legacy.axes = TRUE, asp = NA)
-lines(roc_b, col = "blue")
-lines(roc_c, col = "red")
-legend("bottomright", legend = c("A: AUC 0.73", "B: AUC 0.76", "C: AUC 0.78"),
-       col = c("gray", "blue", "red"), lwd = 2, cex = 0.9)
-dev.off()
-```
-
